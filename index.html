@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laboratorio virtual · Un mismo lenguaje</title>
+<meta name="claude:search" content="Laboratorio virtual que simula dos experimentos de bioelectricidad: las espigas de una neurona sensorial en la pata de una cucaracha o un grillo, y una interfaz humano-humano donde el EMG de una persona dispara un TENS en el brazo de otra. Se mueven la deflexión, la temperatura y el umbral, se oyen las espigas y se miden la frecuencia y el retraso. Pantalla oscura tipo osciloscopio con mapa de conexiones que se ilumina.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cuaderno de laboratorio de noche, directo
+   IDEA: un osciloscopio de banco con el mapa de cables abajo
+   PICTURE: la traza en vivo; la cadena de piezas se enciende cuando pasa la señal
+   COLOUR and TYPE: fondo #0C0A0E, crema, dorado, olivo (exp. 1), morado (exp. 2); Anton, Crimson Text, DM Sans
+   LAYOUT: pestañas por experimento; controles y traza, mapa, resultados, física */
+:root{color-scheme:dark;--bg:#0C0A0E;--ink:#F1E9DA;--dim:rgba(241,233,218,.64);--ln:rgba(241,233,218,.14);--gold:#E2AB48;--ol:#B5C26A;--vi:#AB90F2;--pan:#17141C;--c:var(--ol)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 "Crimson Text",Georgia,serif;overflow-x:clip}
+h1,h2{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;line-height:1.04;margin:0;letter-spacing:.005em;text-wrap:balance}
+h2{font-size:clamp(28px,3.4vw,40px)}
+button,label,table,.ui{font-family:"DM Sans",system-ui,sans-serif}
+.band{padding:clamp(20px,3.4vw,44px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.dim{color:var(--dim)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="band" style="padding-bottom:0">
+<style>
+.hd{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:flex-end;justify-content:space-between}
+.hd h1{font-size:clamp(42px,6.4vw,76px)}
+.hd p{margin:8px 0 0;font-size:20px;max-width:60ch}
+.who{font-size:14px;color:var(--dim);text-align:right;line-height:1.6}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin-top:22px;border-bottom:1px solid var(--ln)}
+.tabs a{font:600 16px "DM Sans",sans-serif;color:var(--dim);text-decoration:none;padding:12px 16px 11px;border-bottom:3px solid transparent;min-height:44px}
+.tabs a[aria-current=page]{color:var(--ink);border-color:var(--gold)}
+.tabs a:focus-visible{outline:2px solid var(--gold)}
+</style>
+<div class="wrap">
+ <div class="hd">
+  <div><h1>Laboratorio virtual</h1>
+  <p>Los dos experimentos de <i>Un mismo lenguaje</i> corriendo en un modelo: la neurona de la pata de un insecto y la cadena que va del brazo de una persona al de otra.</p></div>
+  <div class="who ui">César Alexis Cisneros Cruz · 2173449<br>Física General · FCB, UANL</div>
+ </div>
+ <nav class="tabs"><a href="#exp1" data-t="exp1">Experimento 1 · la pata</a><a href="#exp2" data-t="exp2">Experimento 2 · dos personas</a></nav>
+</div>
+</header>
+
+<style>
+.lab{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.lab{grid-template-columns:minmax(0,1fr)}.lab .scope{order:-1}}
+.ctl{display:grid;gap:18px}
+.tag{font:500 14px "DM Sans",sans-serif;color:var(--dim);margin-bottom:8px;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:500 15px "DM Sans",sans-serif;color:var(--ink);background:transparent;border:1.5px solid var(--ln);border-radius:999px;padding:9px 14px;min-height:44px;cursor:pointer}
+.chip[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 20%,transparent)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{font:700 16px "DM Sans",sans-serif;border:1.5px solid var(--c);border-radius:10px;padding:12px 16px;min-height:48px;cursor:pointer;background:var(--c);color:#0C0A0E}
+.btn.gh{background:transparent;color:var(--ink);border-color:var(--ln)}
+.btn:focus-visible,.chip:focus-visible,.node:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--c);height:34px}
+.val{font:700 18px "DM Sans",sans-serif;color:var(--ink)}
+.scope{background:#070609;border:1px solid var(--ln);border-radius:12px;padding:10px 10px 12px}
+.scope canvas{display:block;width:100%;height:clamp(240px,34vw,380px)}
+.read{display:flex;flex-wrap:wrap;gap:4px 22px;font:500 15px "DM Sans",sans-serif;color:var(--dim);padding:8px 6px 0}
+.read b{color:var(--ink);font-size:20px;white-space:nowrap}
+.warn{font:500 15px "DM Sans",sans-serif;color:var(--gold);padding:6px 6px 0;min-height:1.4em}
+.spc{font-size:18px;padding:12px 16px;border-left:3px solid var(--c);background:var(--pan)}
+.spc i{color:var(--c)}
+.chain{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin-top:14px}
+.node{flex:1 1 128px;text-align:left;font:700 15px/1.2 "DM Sans",sans-serif;color:var(--ink);background:var(--pan);border:1.5px solid var(--ln);border-radius:10px;padding:11px 12px;min-height:64px;cursor:pointer;transition:border-color .1s,background .1s,box-shadow .1s}
+.node small{display:block;font-weight:400;color:var(--dim);font-size:13px;margin-top:4px}
+.node.on,.live .node{border-color:var(--c);background:color-mix(in srgb,var(--c) 24%,var(--pan));box-shadow:0 0 18px color-mix(in srgb,var(--c) 40%,transparent)}
+.node[aria-expanded=true]{outline:2px solid var(--gold);outline-offset:2px}
+.arr{align-self:center;color:var(--c);font:700 18px "DM Sans",sans-serif}
+.info{margin-top:12px;padding:14px 18px;background:var(--pan);border-left:3px solid var(--gold);border-radius:0 10px 10px 0;font-size:18px}
+.info b{font-family:"DM Sans",sans-serif;color:var(--gold)}
+.res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px;margin-top:16px;align-items:start}
+@media(max-width:860px){.res{grid-template-columns:minmax(0,1fr)}}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-weight:500;color:var(--dim);text-align:right;padding:8px 6px;border-bottom:1px solid var(--ln);white-space:nowrap}
+td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--ln);font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.ax{fill:rgba(241,233,218,.66);font:12px "DM Sans",sans-serif}
+.sum{font:500 16px "DM Sans",sans-serif;margin-top:12px;line-height:1.5}
+.real{margin-top:28px;padding:16px 18px;border:2px dashed rgba(226,171,72,.75);border-radius:10px;font-size:18px}
+.real b{font-family:"DM Sans",sans-serif;color:var(--gold)}
+.phys{margin-top:28px;max-width:72ch;font-size:19px}
+.phys p{margin:10px 0 0}
+.guide{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;margin-top:28px}
+@media(max-width:860px){.guide{grid-template-columns:minmax(0,1fr)}}
+.guide h3{font:700 15px "DM Sans",sans-serif;color:var(--gold);margin:0 0 10px}
+.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;position:relative;padding:9px 12px 9px 46px;border-radius:8px;font-size:18px;line-height:1.35;color:var(--dim);transition:background .15s,color .15s}
+.steps li::before{content:counter(s);position:absolute;left:12px;top:8px;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--ln);font:700 13px/21px "DM Sans",sans-serif;text-align:center;color:var(--dim)}
+.steps li.done{color:var(--ink)}
+.steps li.done::before{border-color:var(--c);color:var(--c)}
+.steps li.now{color:var(--ink);background:color-mix(in srgb,var(--c) 18%,transparent)}
+.steps li.now::before{background:var(--c);border-color:var(--c);color:#0C0A0E}
+.legend{margin:0;padding:0;list-style:none;font-size:17px}
+.legend li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start;padding:6px 0;border-bottom:1px solid var(--ln)}
+.sw{height:3px;margin-top:12px;border-radius:2px}
+.sw.dash{background:none;border-top:2.5px dashed}
+.sw.box{height:14px;margin-top:5px}
+.sec{margin-top:36px}
+.sec>p{margin:6px 0 0}
+</style>
+
+<main>
+<section id="v-exp1" class="band view" style="--c:var(--ol)">
+<div class="wrap">
+ <div class="lab">
+  <div class="ctl">
+   <div><span class="tag">Organismo</span><div class="chips" id="spChips"><button class="chip" data-sp="cuca" aria-pressed="true">Cucaracha americana</button><button class="chip" data-sp="grillo" aria-pressed="false">Grillo doméstico</button></div></div>
+   <div class="spc" id="spInfo"></div>
+   <div><span class="tag">Deflexión de la espina, d</span><div class="chips" id="dChips"></div></div>
+   <div><label class="tag" for="temp">Temperatura del cuarto: <span class="val" id="tempV">24 °C</span></label><input type="range" id="temp" min="15" max="35" step="1" value="24"></div>
+   <div class="btns"><button class="btn" id="go1">Doblar la espina</button><button class="btn gh" id="snd" aria-pressed="true">Sonido: sí</button></div>
+   <div class="btns"><button class="btn gh" id="prot1">Protocolo 5 × 3</button><button class="btn gh" id="clr1">Borrar datos</button></div>
+  </div>
+  <div class="scope"><canvas id="sc1" aria-label="Registro de voltaje de la pata"></canvas>
+   <div class="read" id="rd1"><span>Toca «Doblar la espina». En el iPad sube el volumen para oír las espigas.</span></div></div>
+ </div>
+
+ <div class="guide">
+  <div><h3>Qué está pasando</h3><ol class="steps" id="st1">
+   <li>La pata está en reposo. La neurona de la espina dispara poco: es la actividad de fondo.</li>
+   <li>Se dobla la espina. La deformación abre canales en la membrana de la neurona sensorial y entra corriente.</li>
+   <li>Cada vez que el voltaje de la membrana llega a su umbral sale una espiga de ~1 ms (un potencial de acción). Cada pico de la traza es una.</li>
+   <li>El programa cuenta las espigas que pasan la línea dorada dentro de la franja verde (0.5 s) y calcula f = N / T.</li>
+   <li>La neurona se adapta: dispara mucho al doblar y luego menos, aunque la espina siga doblada.</li>
+  </ol></div>
+  <div><h3>Cómo leer la pantalla</h3><ul class="legend">
+   <li><span class="sw" style="background:var(--ink)"></span><span>Voltaje entre los dos alfileres, en microvoltios (µV, millonésimas de volt).</span></li>
+   <li><span class="sw dash" style="border-color:var(--gold)"></span><span>Umbral de detección: 5 veces el ruido. Lo que lo pasa cuenta como espiga.</span></li>
+   <li><span class="sw box" style="background:rgba(181,194,106,.3)"></span><span>Ventana de conteo de 0.5 s, desde que se dobla la espina.</span></li>
+   <li><span class="sw box" style="background:var(--ol);width:4px;justify-self:center"></span><span>Marcas verdes de arriba: cada espiga detectada. Con sonido, cada una es un "clic".</span></li>
+  </ul></div>
+ </div>
+
+ <div class="sec"><h2>Mapa de conexiones</h2><p class="dim">Toca una pieza para ver cómo va conectada. Cada vez que la neurona dispara, la cadena se enciende.</p>
+  <div class="chain" id="ch1"></div><div class="info" id="in1" hidden></div></div>
+
+ <div class="sec"><h2>Frecuencia contra deflexión</h2><p class="dim" id="sub1"></p>
+  <div class="res"><div class="scroll"><table id="tb1"></table><div class="sum" id="sm1"></div></div><div class="fig"><svg id="pl1"></svg></div></div></div>
+
+ <div class="real"><b>Lo que sí se probó en la mesa.</b> El 25 de noviembre, a las 5:11 a. m., el LM386 #1 con su pila de 9 V pasó la prueba del zumbido conectado al celular. Spike Recorder en el iPad respondió «NO SPIKERBOX»: no acepta un amplificador que no sea de Backyard Brains, por eso el registro se cambió a grabación de audio WAV. La pata se cortó, pero no se alcanzó a grabar.</div>
+
+ <div class="phys">
+  <h2>La física que corre aquí</h2>
+  <p>Cada espiga es la membrana de la neurona sensorial cargándose y descargándose como un circuito: un capacitor (la membrana) en paralelo con conductancias de sodio y potasio que cambian con el voltaje, I = g(V − E) para cada ion (Hodgkin y Huxley, 1952). En la base de la espina hay una neurona sensorial. Mientras más se dobla, más corriente entra y más seguido llega al umbral, así que sube f.</p>
+  <p>Después de cada espiga los canales tardan unos 2 ms en recuperarse (periodo refractario), y eso pone techo a la frecuencia: por eso la curva se aplana. La neurona también se adapta, dispara mucho al doblar y luego menos aunque la espina siga doblada. La temperatura acelera los canales; en el modelo, cada 10 °C la frecuencia se multiplica por 2.</p>
+ </div>
+</div>
+</section>
+
+<section id="v-exp2" class="band view" style="--c:var(--vi)" hidden>
+<div class="wrap">
+ <div class="lab">
+  <div class="ctl">
+   <div><span class="tag">Calibración de A</span><div class="chips" id="calChips"><button class="chip" data-cal="real" aria-pressed="true">Real del 25 nov (LM386)</button><button class="chip" data-cal="ideal" aria-pressed="false">Señal limpia</button></div></div>
+   <div class="spc" id="calInfo"></div>
+   <div><label class="tag" for="uu">Umbral de disparo U: <span class="val" id="uV">70 %</span></label><input type="range" id="uu" min="20" max="90" step="5" value="70"></div>
+   <div class="btns"><button class="btn" id="go2">A aprieta el puño</button></div>
+   <div class="btns"><button class="btn gh" id="prot2">Protocolo 5 × 15</button><button class="btn gh" id="clr2">Borrar datos</button></div>
+  </div>
+  <div class="scope"><canvas id="sc2" aria-label="Envolvente del EMG de A, pulsos del TENS y contacto del dedo de B"></canvas>
+   <div class="read" id="rd2"><span>Toca «A aprieta el puño». La traza va a media velocidad para que se vea cada paso.</span></div><div class="warn" id="wn2"></div></div>
+ </div>
+
+ <div class="guide">
+  <div><h3>Qué está pasando</h3><ol class="steps" id="st2">
+   <li>A aprieta el puño. Sus fibras musculares disparan y el EMG (la señal eléctrica del músculo) crece.</li>
+   <li>La envolvente cruza el nivel de inicio t0 = reposo + 3σ. El Arduino anota t0 con micros().</li>
+   <li>La envolvente llega al umbral U. El Arduino manda el disparo por el pin D7.</li>
+   <li>El relevador cierra y el TENS manda un pulso de 200 µs cada 10 ms al antebrazo de B.</li>
+   <li>Los músculos de B se contraen, el dedo se levanta y abre el contacto de aluminio: el Arduino anota t1.</li>
+   <li>Δt = t1 − t0. Se repite 15 veces por umbral y se grafica Δt contra U.</li>
+  </ol></div>
+  <div><h3>Cómo leer la pantalla</h3><ul class="legend">
+   <li><span class="sw" style="background:var(--vi)"></span><span>Envolvente del EMG de A: qué tan fuerte aprieta, en unidades del programa.</span></li>
+   <li><span class="sw box" style="background:rgba(171,144,242,.3)"></span><span>EMG rectificado, antes de promediar en ventanas de 50 ms.</span></li>
+   <li><span class="sw dash" style="border-color:var(--ink)"></span><span>Nivel de inicio t0. La punteada dorada es el umbral U.</span></li>
+   <li><span class="sw box" style="background:var(--vi);width:3px;justify-self:center"></span><span>Rayitas de TENS: cada pulso que llega al brazo de B.</span></li>
+   <li><span class="sw box" style="background:rgba(226,171,72,.55)"></span><span>Barra del dedo: contacto cerrado. Donde termina, B se movió.</span></li>
+  </ul><p class="note dim" style="font-size:15px;margin:8px 0 0">La traza va a media velocidad: 1 s de simulación tarda 2 s en pantalla.</p></div>
+ </div>
+
+ <div class="sec"><h2>Mapa de conexiones</h2><p class="dim">Toca una pieza para ver cómo va conectada. Las piezas se encienden en el orden en que pasa la orden de A a B.</p>
+  <div class="chain" id="ch2"></div><div class="info" id="in2" hidden></div></div>
+
+ <div class="sec"><h2>Retraso contra umbral</h2><p class="dim" id="sub2"></p>
+  <div class="res"><div class="scroll"><table id="tb2"></table><div class="sum" id="sm2"></div></div><div class="fig"><svg id="pl2"></svg></div></div></div>
+
+ <div class="real"><b>Lo que sí se midió en la mesa.</b> El 25 de noviembre, con el LM386 #2 y los parches puestos en A, la calibración del Arduino dio reposo = 4.12 con σ = 1.22 (σ es la desviación estándar del ruido), nivel de inicio t0 = 7.77 y envolvente máxima = 13.39, en unidades de la envolvente del programa. Son los números del modo «Real del 25 nov». Con esa calibración, un umbral abajo de 58 % queda por debajo del nivel de inicio y no sirve, por eso los niveles se movieron a 60, 65, 70, 75 y 80 %.</div>
+
+ <div class="phys">
+  <h2>La física que corre aquí</h2>
+  <p>El retraso se parte en dos: Δt = detección + salida. La detección es lo que tarda la envolvente del EMG de A en subir del nivel de inicio t0 al umbral U. Si la contracción sube a ritmo constante, ese tiempo crece en línea recta con U; esa recta es la hipótesis Δt = Δt₀ + (U − U₀)/k, y su pendiente es 1/k.</p>
+  <p>La salida casi no depende de U: unos 6 ms del relevador, la espera al siguiente pulso del TENS (de 0 a 10 ms, porque a 100 Hz sale un pulso cada 10 ms) y lo que tarda el músculo de B en mover el dedo hasta abrir el contacto. La espera al pulso es la mayor fuente de dispersión por ensayo: 10 ms / √12 ≈ 2.9 ms.</p>
+ </div>
+</div>
+</section>
+</main>
+
+<footer class="band" style="padding-top:0">
+<p class="wrap ui dim" style="font-size:14px;border-top:1px solid var(--ln);padding-top:16px">Simulación hecha para la exposición. Las espigas, el EMG y los retrasos salen de un modelo con parámetros elegidos para ilustrar (los de la cadena de A a B siguen la simulación del avance, 149 a 237 ms); no son mediciones. Lo único medido está en los recuadros punteados. Referencias: Hodgkin y Huxley (1952), J. Physiol. 117(4); Marzullo y Gage (2012), PLoS ONE 7(3).</p>
+</footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+let seed=2173449;
+function rnd(){seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+function gauss(){let u=0;while(!u)u=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rnd())}
+const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:NaN;
+const sdev=a=>{if(a.length<2)return NaN;const m=mean(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1))};
+const fx=(x,n=1)=>Number.isFinite(x)?x.toFixed(n):'—';
+const C={ink:'#F1E9DA',gold:'#E2AB48',ol:'#B5C26A',vi:'#AB90F2',dim:'rgba(241,233,218,.6)',grid:'rgba(241,233,218,.08)'};
+function fit(c){const r=c.getBoundingClientRect(),dp=Math.min(2,window.devicePixelRatio||1);c.width=Math.max(1,Math.round(r.width*dp));c.height=Math.max(1,Math.round(r.height*dp));const g=c.getContext('2d');g.setTransform(dp,0,0,dp,0,0);return{g,W:r.width,H:r.height}}
+
+/* ---------- gráfica genérica ---------- */
+function plot(svg,o){
+ svg._o=o;
+ const draw=()=>{const o=svg._o,W=svg.clientWidth,H=svg.clientHeight;if(W<40)return;
+  const L=54,R=14,T=16,B=46,pw=W-L-R,ph=H-T-B;
+  const X=v=>L+(v-o.xr[0])/(o.xr[1]-o.xr[0])*pw,Y=v=>T+ph-(Math.max(o.yr[0],Math.min(o.yr[1],v))-o.yr[0])/(o.yr[1]-o.yr[0])*ph;
+  let s='';
+  for(const v of o.yt)s+=`<line x1="${L}" x2="${L+pw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${C.grid}"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" class="ax">${v}</text>`;
+  for(const v of o.xt)s+=`<text x="${X(v)}" y="${T+ph+18}" text-anchor="middle" class="ax">${v}</text>`;
+  s+=`<line x1="${L}" x2="${L+pw}" y1="${T+ph}" y2="${T+ph}" stroke="${C.dim}"/><line x1="${L}" x2="${L}" y1="${T}" y2="${T+ph}" stroke="${C.dim}"/>`;
+  s+=`<text x="${L+pw/2}" y="${H-6}" text-anchor="middle" class="ax">${o.xl}</text><text transform="translate(14,${T+ph/2}) rotate(-90)" text-anchor="middle" class="ax">${o.yl}</text>`;
+  if(o.ref)s+=`<line x1="${X(o.ref[0][0])}" y1="${Y(o.ref[0][1])}" x2="${X(o.ref[1][0])}" y2="${Y(o.ref[1][1])}" stroke="${C.ink}" stroke-width="1.5" stroke-dasharray="7 6" opacity=".55"/><text x="${X(o.ref[1][0])-4}" y="${Y(o.ref[1][1])-8}" text-anchor="end" class="ax">${o.refl}</text>`;
+  if(o.line)s+=`<line x1="${X(o.line[0][0])}" y1="${Y(o.line[0][1])}" x2="${X(o.line[1][0])}" y2="${Y(o.line[1][1])}" stroke="${C.gold}" stroke-width="2"/>`;
+  for(const [x,y] of o.pts)s+=`<circle cx="${X(x)}" cy="${Y(y)}" r="3.2" fill="${C.ink}" opacity=".3"/>`;
+  for(const [x,m,e] of o.means){if(Number.isFinite(e)){const x0=X(x);s+=`<path d="M${x0} ${Y(m-e)}V${Y(m+e)}M${x0-6} ${Y(m-e)}h12M${x0-6} ${Y(m+e)}h12" stroke="${o.col}" stroke-width="2" fill="none"/>`}s+=`<circle cx="${X(x)}" cy="${Y(m)}" r="6.5" fill="${o.col}"/>`}
+  if(!o.pts.length)s+=`<text x="${L+pw/2}" y="${T+ph/2}" text-anchor="middle" class="ax" style="font-size:14px">${o.empty}</text>`;
+  svg.innerHTML=s};
+ svg._draw=draw;
+ if(!svg._ro){svg._ro=new ResizeObserver(()=>svg._draw());svg._ro.observe(svg)}
+ draw();
+}
+function wfit(x,y,s){const w=s.map(v=>Number.isFinite(v)&&v>0?1/(v*v):1),W=w.reduce((a,b)=>a+b,0);
+ const xm=x.reduce((a,v,i)=>a+w[i]*v,0)/W,ym=y.reduce((a,v,i)=>a+w[i]*v,0)/W;let sxx=0,sxy=0;
+ x.forEach((v,i)=>{sxx+=w[i]*(v-xm)**2;sxy+=w[i]*(v-xm)*(y[i]-ym)});const b=sxy/sxx,a=ym-b*xm;
+ const res=y.map((v,i)=>v-(a+b*x[i])),chi=res.reduce((t,r,i)=>t+w[i]*r*r,0)/Math.max(1,x.length-2),yb=mean(y);
+ return{a,b,ub:Math.sqrt(Math.max(1,chi)/sxx),r2:1-res.reduce((t,r)=>t+r*r,0)/y.reduce((t,v)=>t+(v-yb)**2,0)}}
+
+/* ---------- mapa de conexiones ---------- */
+function chain(el,info,nodes){
+ el.innerHTML=nodes.map((n,i)=>(i?'<span class="arr" aria-hidden="true">→</span>':'')+`<button class="node" data-k="${n[0]}" aria-expanded="false">${n[1]}<small>${n[2]}</small></button>`).join('');
+ el.addEventListener('click',e=>{const b=e.target.closest('.node');if(!b)return;const open=b.getAttribute('aria-expanded')==='true';
+  el.querySelectorAll('.node').forEach(x=>x.setAttribute('aria-expanded','false'));
+  if(open){info.hidden=true;return}
+  const n=nodes.find(x=>x[0]===b.dataset.k);b.setAttribute('aria-expanded','true');info.innerHTML=`<b>${n[1]}.</b> ${n[3]}`;info.hidden=false});
+}
+chain($('#ch1'),$('#in1'),[
+ ['pata','Pata y alfileres','coxa y fémur','Los alfileres son los electrodos: uno en la coxa y otro en el fémur, clavados en el corcho. La tibia con sus espinas queda libre para doblarla con la varilla de profundidad del vernier.'],
+ ['amp','LM386 #1','pila de 9 V','Chip amplificador de audio, con ganancia de 20 a 200 según su hoja de datos (Texas Instruments). IN va a un alfiler, GND al otro y VCC a la pila de 9 V. Va fuera de la protoboard, con cables macho-hembra, porque el potenciómetro y el capacitor topan.'],
+ ['div','Divisor de salida','10 kΩ y 1 kΩ','Tornillo OUT → resistencia de 10 kΩ → malla del cable, que es la entrada de micrófono. Entre micrófono y tierra va 1 kΩ. La señal baja a 1/11 (1 kΩ entre 11 kΩ en total) para no saturar la entrada. Tornillo GND → hilo de cobre, que es la tierra.'],
+ ['adp','Adaptador USB-C','entrada de micrófono','Adaptador de USB-C a 3.5 mm con convertidor de audio propio, que acepta micrófono. El cable de 4 polos se cortó y se identificó a prueba: malla = micrófono, cobre = tierra; azul y verde son el audio izquierdo y derecho y no se usan.'],
+ ['cel','iPad o celular','graba WAV','Graba el audio sin pérdida. Una espiga dura cerca de 1 ms; a 44.1 kHz (44 100 muestras por segundo) le tocan unas 44 muestras, muy arriba de lo que pide Nyquist: muestrear al menos al doble de la frecuencia más alta de la señal.'],
+ ['ana','Análisis','f = N / T','Filtro arriba de 300 Hz, umbral de 5 veces el ruido y tiempo muerto de 1.5 ms entre espigas. Se cuentan las espigas N en T = 0.5 s después de doblar la espina y f = N / T. La resolución es de 2 Hz: una espiga de más o de menos.']
+]);
+chain($('#ch2'),$('#in2'),[
+ ['A','Brazo de A','dos parches','Parche IN sobre los músculos flexores (cara interna del antebrazo, abajo del pliegue del codo) y parche GND sobre el hueso del codo. A aprieta el puño.'],
+ ['amp','LM386 #2','5 V del Arduino','El mismo chip del experimento 1, ahora escuchando un músculo, con el potenciómetro al máximo. Sustituye al AD8232, que ningún vendedor entregaba a tiempo.'],
+ ['a0','Entrada A0','centrada en 2.5 V','Dos resistencias de 10 kΩ, una a 5 V y otra a GND, dejan la entrada a la mitad (2.5 V) para que la señal pueda subir y bajar. El convertidor de 10 bits parte 5 V en 1024 pasos de 4.9 mV.'],
+ ['ard','Arduino UNO','1 kHz, envolvente','Lee A0 mil veces por segundo y promedia la señal rectificada en ventanas de 50 ms: eso es la envolvente. t0 es cuando la envolvente pasa reposo + 3σ, y dispara cuando llega al U % de la envolvente máxima. micros() mide el tiempo con resolución de 4 µs.'],
+ ['rel','Relevador','pin D7','Interruptor que mueve el Arduino. COM ← cable a del TENS; NO (normalmente abierto) → electrodo 1 de B; NC (normalmente cerrado) → 1 kΩ → cable b, una carga falsa para que el TENS siempre vea algo conectado. Tarda unos milisegundos en cerrar.'],
+ ['tens','TENS 7000','100 Hz, 200 µs','Estimulador eléctrico de la piel en modo N: 100 pulsos por segundo de 200 µs cada uno. El pulso es bifásico: la carga que entra en la primera mitad sale en la segunda y no queda carga neta en la piel.'],
+ ['B','Brazo de B','dorso del antebrazo','Los dos electrodos van en el mismo brazo, sobre los músculos que levantan los dedos. Nunca en pecho, cuello o cabeza. B firma su carta de consentimiento.'],
+ ['al','Contacto de aluminio','pin D2','El dedo de B descansa sobre papel aluminio y une D2 con GND (contacto cerrado). Cuando el dedo se levanta, el contacto se abre y el Arduino anota t1.'],
+ ['cel','Celular','Serial USB Terminal','Por cable OTG a 115 200 baudios. Cada ensayo llega como una línea DATO con t0, el disparo, t1 y Δt.']
+]);
+
+/* ---------- experimento 1 ---------- */
+const SP={
+ cuca:{lat:'Periplaneta americana',txt:'la pata se corta en la coxa y se doblan las espinas de la tibia, igual que en el SpikerBox de Backyard Brains.',fmax:170,base:4,tonic:.25,tau:.22,d50:.45,amp:300,noise:25,tick:200},
+ grillo:{lat:'Acheta domesticus',txt:'mismo montaje con la pata trasera. La pata es más delgada, las espigas llegan más chicas frente al ruido y contar se vuelve más difícil.',fmax:140,base:6,tonic:.2,tau:.16,d50:.35,amp:170,noise:25,tick:100}
+};
+const FS=22050,DUR=1.5,ON=.5,WIN=.5,DL=[.2,.4,.6,.8,1],Q10=2;
+let sp='cuca',dsel=.6,temp=24,sound=true,last1=null,tr1=[],anim1=0,ac=null;
+$('#dChips').innerHTML=DL.map(d=>`<button class="chip" data-d="${d}" aria-pressed="${d===dsel}">${d.toFixed(1)} mm</button>`).join('');
+
+function sim1(s,d,T){
+ const n=Math.round(FS*DUR),x=new Float32Array(n),k=Math.pow(Q10,(T-24)/10),g=Math.max(.6,1+.1*gauss());
+ const fpk=s.fmax*(1-Math.exp(-d/s.d50))*k*g,base=s.base*k,rmax=base+fpk+1;
+ const rate=t=>t<ON?base:base+fpk*(s.tonic+(1-s.tonic)*Math.exp(-(t-ON)/s.tau));
+ const sp1=[];let t=0,last=-1;
+ for(;;){t+=-Math.log(1-rnd())/rmax;if(t>=DUR)break;if(t-last<.0025)continue;if(rnd()<rate(t)/rmax){sp1.push(t);last=t}}
+ const bg=[];t=0;for(;;){t+=-Math.log(1-rnd())/9;if(t>=DUR)break;bg.push(t)}
+ for(let i=0;i<n;i++)x[i]=s.noise*gauss();
+ const add=(t0,a)=>{const i0=Math.floor(t0*FS);for(let j=0;j<40&&i0+j<n;j++){const q=j/FS*1000;x[i0+j]+=a*(Math.exp(-(((q-.25)/.12)**2))-.45*Math.exp(-(((q-.6)/.25)**2)))}};
+ sp1.forEach(q=>add(q,s.amp*(.9+.2*rnd())));bg.forEach(q=>add(q,s.amp*.3));
+ return{x,d,T};
+}
+function detect(x){
+ const a=Float32Array.from(x,v=>Math.abs(v)).sort(),noise=a[a.length>>1]/.6745,thr=5*noise,dead=Math.round(.0015*FS),pk=[];
+ let i=0;while(i<x.length){if(x[i]>thr){let j=i,m=i;while(j<x.length&&j<i+dead){if(x[j]>x[m])m=j;j++}pk.push(m/FS);i=j}else i++}
+ return{pk,thr};
+}
+function trial1(d){const tr=sim1(SP[sp],d,temp);tr.det=detect(tr.x);tr.N=tr.det.pk.filter(t=>t>=ON&&t<ON+WIN).length;tr.f=tr.N/WIN;tr1.push({sp,d,T:temp,f:tr.f});return tr}
+
+function draw1(tr,p){
+ const c=$('#sc1');if(!c.offsetParent)return;const{g,W,H}=fit(c),s=SP[sp];g.clearRect(0,0,W,H);
+ const L=58,R=10,T=12,B=26,pw=W-L-R,ph=H-T-B,ym=s.amp*1.45;
+ const X=t=>L+t/DUR*pw,Y=v=>T+ph/2-Math.max(-ym,Math.min(ym,v))/ym*ph/2;
+ g.fillStyle='rgba(181,194,106,.12)';g.fillRect(X(ON),T,X(ON+WIN)-X(ON),ph);
+ g.strokeStyle=C.grid;g.lineWidth=1;g.beginPath();
+ for(let i=0;i<=15;i++){const x=Math.round(X(i/10))+.5;g.moveTo(x,T);g.lineTo(x,T+ph)}
+ for(const v of [-s.tick,0,s.tick]){const y=Math.round(Y(v))+.5;g.moveTo(L,y);g.lineTo(L+pw,y)}g.stroke();
+ g.font='12px "DM Sans",sans-serif';g.fillStyle=C.dim;g.textAlign='center';
+ for(let i=0;i<=3;i++)g.fillText((i*.5).toFixed(1)+' s',Math.min(L+pw-14,X(i*.5)),H-7);
+ g.textAlign='right';for(const v of [-s.tick,0,s.tick])g.fillText(v+' µV',L-6,Y(v)+4);
+ g.fillStyle=C.ol;g.textAlign='left';g.fillText('se dobla la espina · ventana de 0.5 s',X(ON)+6,T+ph-8);
+ if(!tr)return;
+ g.setLineDash([6,6]);g.strokeStyle=C.gold;g.beginPath();g.moveTo(L,Y(tr.det.thr));g.lineTo(L+pw,Y(tr.det.thr));g.stroke();g.setLineDash([]);
+ g.fillStyle=C.gold;g.textAlign='right';g.fillText('umbral = 5 × ruido',L+pw-4,Y(tr.det.thr)-6);
+ const n=tr.x.length,cols=Math.floor(pw),up=Math.floor(p*cols);
+ g.strokeStyle=C.ink;g.lineWidth=1;g.beginPath();
+ for(let k=0;k<up;k++){const i0=Math.floor(k/cols*n),i1=Math.max(i0+1,Math.floor((k+1)/cols*n));let mn=Infinity,mx=-Infinity;for(let i=i0;i<i1;i++){const v=tr.x[i];if(v<mn)mn=v;if(v>mx)mx=v}const x=L+k+.5;g.moveTo(x,Y(mx));g.lineTo(x,Y(mn)+.6)}
+ g.stroke();
+ const tt=p*DUR;g.strokeStyle=C.ol;g.lineWidth=2;g.beginPath();for(const t of tr.det.pk){if(t>tt)break;const x=X(t);g.moveTo(x,T+1);g.lineTo(x,T+11)}g.stroke();
+}
+function playAudio(x){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+ const b=ac.createBuffer(1,x.length,FS),ch=b.getChannelData(0),k=.9/(SP[sp].amp*1.3);for(let i=0;i<x.length;i++)ch[i]=Math.max(-1,Math.min(1,x[i]*k));
+ const src=ac.createBufferSource();src.buffer=b;src.connect(ac.destination);src.start()}catch(e){}}
+function stepTo(id,k){document.querySelectorAll(id+' li').forEach((li,i)=>{li.classList.toggle('done',i<k);li.classList.toggle('now',i===k)})}
+function play1(tr){cancelAnimationFrame(anim1);if(sound)playAudio(tr.x);const t0=performance.now(),ch=$('#ch1');
+ const step=now=>{const p=Math.min(1,(now-t0)/(DUR*1000)),tt=p*DUR;draw1(tr,p);
+  ch.classList.toggle('live',tr.det.pk.some(s=>s<=tt&&s>tt-.035));
+  stepTo('#st1',p>=1?9:tt<ON?0:tt<ON+.05?1:tt<ON+.3?2:tt<ON+WIN?3:4);
+  if(p<1)anim1=requestAnimationFrame(step);else{ch.classList.remove('live');anim1=0}};
+ anim1=requestAnimationFrame(step);}
+function render1(){
+ const s=SP[sp],tr=last1;
+ $('#spInfo').innerHTML=`<i>${s.lat}</i>: ${s.txt}`;
+ $('#rd1').innerHTML=tr?`<span>N = <b>${tr.N}</b> espigas en 0.5 s</span><span>f = <b>${fx(tr.f,0)} Hz</b></span><span>d = <b>${tr.d.toFixed(1)} mm</b></span><span>${tr.T} °C · umbral ${fx(tr.det.thr,0)} µV</span>`:'<span>Toca «Doblar la espina». En el iPad sube el volumen para oír las espigas.</span>';
+ const mine=tr1.filter(r=>r.sp===sp),rows=DL.map(d=>{const f=mine.filter(r=>r.d===d).map(r=>r.f);return{d,n:f.length,m:mean(f),s:sdev(f)}});
+ const temps=[...new Set(mine.map(r=>r.T))];
+ $('#sub1').textContent=`${sp==='cuca'?'Cucaracha americana':'Grillo doméstico'} · ${mine.length} ensayos simulados`+(temps.length?` · temperatura ${temps.length>1?'variable: '+Math.min(...temps)+' a '+Math.max(...temps)+' °C (debe quedar fija)':temps[0]+' °C'}`:'');
+ $('#tb1').innerHTML='<thead><tr><th>d (mm)</th><th>n</th><th>f̄ (Hz)</th><th>s (Hz)</th><th>s/√n (Hz)</th></tr></thead><tbody>'+rows.map(r=>`<tr><td>${r.d.toFixed(1)}</td><td>${r.n}</td><td>${fx(r.m)}</td><td>${fx(r.s)}</td><td>${fx(r.s/Math.sqrt(r.n))}</td></tr>`).join('')+'</tbody>';
+ const ok=rows.filter(r=>r.n);
+ $('#sm1').innerHTML=ok.length>1?`De ${ok[0].d.toFixed(1)} a ${ok[ok.length-1].d.toFixed(1)} mm, f pasa de <b>${fx(ok[0].m,0)}</b> a <b>${fx(ok[ok.length-1].m,0)} Hz</b>. Incertidumbre del conteo: ± 2 Hz por ensayo.`:'<span class="dim">Corre el protocolo para llenar la tabla: 5 niveles de d con 3 repeticiones cada uno.</span>';
+ const top=Math.max(120,...mine.map(r=>r.f));const yt=[];for(let v=0;v<=top+20;v+=top>160?50:20)yt.push(v);
+ plot($('#pl1'),{xr:[0,1.2],yr:[0,yt[yt.length-1]],xt:DL.map(d=>d.toFixed(1)),yt,xl:'deflexión d (mm)',yl:'f (Hz)',col:C.ol,
+  pts:mine.map(r=>[r.d,r.f]),means:ok.map(r=>[r.d,r.m,r.s]),empty:'Sin ensayos todavía'});
+}
+$('#spChips').addEventListener('click',e=>{const b=e.target.closest('[data-sp]');if(!b)return;sp=b.dataset.sp;this1('#spChips',b);last1=null;draw1(null,1);render1()});
+$('#dChips').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;dsel=+b.dataset.d;this1('#dChips',b)});
+function this1(sel,b){document.querySelectorAll(sel+' .chip').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))}
+$('#temp').addEventListener('input',e=>{temp=+e.target.value;$('#tempV').textContent=temp+' °C'});
+$('#snd').addEventListener('click',e=>{sound=!sound;e.currentTarget.setAttribute('aria-pressed',String(sound));e.currentTarget.textContent='Sonido: '+(sound?'sí':'no')});
+$('#go1').addEventListener('click',()=>{last1=trial1(dsel);render1();play1(last1)});
+$('#prot1').addEventListener('click',()=>{tr1=tr1.filter(r=>r.sp!==sp);let tr;for(const d of DL)for(let r=0;r<3;r++)tr=trial1(d);last1=tr;render1();play1(tr)});
+$('#clr1').addEventListener('click',()=>{tr1=tr1.filter(r=>r.sp!==sp);last1=null;draw1(null,1);render1()});
+
+/* ---------- experimento 2 ---------- */
+const CAL={real:{reposo:4.12,sd:1.22,max:13.39,lv:[60,65,70,75,80],txt:'reposo 4.12, σ 1.22, envolvente máxima 13.39. Nivel de inicio t0 = 4.12 + 3 × 1.22 = 7.77.'},
+ ideal:{reposo:1,sd:.25,max:13.39,lv:[20,35,50,65,80],txt:'como saldría con un amplificador de EMG dedicado: reposo 1.0, σ 0.25. Permite umbrales desde 20 %, como en la simulación del avance.'}};
+const N2=1000,LAG=25;
+let cal='real',U=70,last2=null,tr2=[],anim2=0;
+function sim2(c,U){
+ const env=new Float32Array(N2),raw=new Float32Array(N2),tc=380+40*rnd(),Tr=140*(c.max-c.reposo)/c.max*Math.max(.6,1+.12*gauss()),rho=Math.exp(-1/20),q=Math.sqrt(1-rho*rho);
+ let ar=gauss();
+ for(let i=0;i<N2;i++){ar=rho*ar+q*gauss();const tt=i-LAG,fr=tt<tc?0:Math.min(1,(tt-tc)/Tr),e=c.reposo+(c.max-c.reposo)*fr+c.sd*ar;env[i]=e;raw[i]=Math.abs(gauss())*Math.max(.3,e)*1.25}
+ const t0l=c.reposo+3*c.sd,trg=U/100*c.max;let t0=-1,td=-1;
+ for(let i=2;i<N2;i++)if(env[i]>=t0l&&env[i-1]>=t0l&&env[i-2]>=t0l){t0=i-2;break}
+ if(t0>=0)for(let i=t0;i<N2;i++)if(env[i]>=trg){td=i;break}
+ const rel=td+6+.8*gauss(),tens=rel+10*rnd(),t1=tens+125+12*gauss();
+ return{env,raw,tc,t0,td,rel,tens,t1,U,t0l,trg,dt:t1-t0,det:td-t0,sal:t1-td,falso:t0>=0&&t0<tc+LAG-2,bajo:trg<t0l};
+}
+function draw2(tr,p){
+ const cv=$('#sc2');if(!cv.offsetParent)return;const{g,W,H}=fit(cv),c=CAL[cal];g.clearRect(0,0,W,H);
+ const L=46,R=12,T=26,ph=(H-T-28)*.66,yb=T+ph,ln=(H-T-28-ph)/2,pw=W-L-R,ym=Math.max(16,c.max*1.25);
+ const X=t=>L+t/N2*pw,Y=v=>T+ph-Math.max(0,Math.min(ym,v))/ym*ph;
+ g.font='12px "DM Sans",sans-serif';g.strokeStyle=C.grid;g.lineWidth=1;g.beginPath();
+ for(let i=0;i<=10;i++){const x=Math.round(X(i*100))+.5;g.moveTo(x,T);g.lineTo(x,H-28)}g.stroke();
+ g.fillStyle=C.dim;g.textAlign='center';for(let i=0;i<=10;i+=2)g.fillText(i*100+' ms',Math.max(L+16,Math.min(L+pw-20,X(i*100))),H-8);
+ const lvl=(v,col,dash,txt)=>{g.setLineDash(dash);g.strokeStyle=col;g.beginPath();g.moveTo(L,Y(v));g.lineTo(L+pw,Y(v));g.stroke();g.setLineDash([]);g.fillStyle=col;g.textAlign='right';g.fillText(txt,L-4,Y(v)+4)};
+ g.textAlign='left';g.fillStyle=C.dim;g.fillText('reposo',L+4,Y(c.reposo)-5);
+ lvl(c.reposo,'rgba(241,233,218,.35)',[],fx(c.reposo,1));
+ const t0l=c.reposo+3*c.sd,trg=U/100*c.max;
+ lvl(t0l,C.ink,[3,5],fx(t0l,1));lvl(trg,C.gold,[7,6],U+' %');
+ g.textAlign='left';g.fillStyle=C.ink;g.fillText('inicio t0',L+4,Y(t0l)-5);
+ g.fillStyle=C.gold;g.fillText('umbral U',L+70,Y(trg)-5);
+ g.fillStyle=C.dim;g.textAlign='right';g.fillText('TENS',L-4,yb+ln*.6+4);g.fillText('dedo',L-4,yb+ln*1.6+4);
+ if(!tr)return;
+ const tt=p*N2,up=Math.min(N2,Math.floor(tt));
+ g.strokeStyle='rgba(171,144,242,.28)';g.beginPath();for(let i=0;i<up;i++){const x=L+i/N2*pw;g.moveTo(x,Y(0));g.lineTo(x,Y(tr.raw[i]))}g.stroke();
+ g.strokeStyle=C.vi;g.lineWidth=2.2;g.beginPath();for(let i=0;i<up;i++){i?g.lineTo(X(i),Y(tr.env[i])):g.moveTo(X(i),Y(tr.env[i]))}g.stroke();g.lineWidth=1;
+ const mark=(t,col,txt,row)=>{if(t<0||tt<t)return;g.strokeStyle=col;g.lineWidth=1.5;g.beginPath();g.moveTo(X(t),T);g.lineTo(X(t),H-28);g.stroke();g.lineWidth=1;const right=X(t)>L+pw-110,w=g.measureText(txt).width,x=right?X(t)-8-w:X(t)+6,y=T+4+row*17;g.fillStyle='rgba(7,6,9,.88)';g.fillRect(x-3,y-1,w+6,16);g.fillStyle=col;g.textAlign='left';g.fillText(txt,x,y+11)};
+ mark(tr.t0,C.ink,'t0',0);mark(tr.td,C.gold,'disparo',1);mark(tr.t1,C.vi,'t1 · B se mueve',2);
+ if(tr.tens>0&&tt>tr.tens){g.strokeStyle=C.vi;g.beginPath();for(let t=tr.tens;t<Math.min(tt,N2);t+=10){g.moveTo(X(t),yb+ln*.2);g.lineTo(X(t),yb+ln*.95)}g.stroke()}
+ const cy=yb+ln*1.15,chh=ln*.75,end=Math.min(tt,tr.t1,N2);
+ g.fillStyle='rgba(226,171,72,.55)';g.fillRect(L,cy,X(end)-L,chh);
+ if(tt>tr.t1){g.strokeStyle='rgba(226,171,72,.55)';g.strokeRect(X(tr.t1),cy+.5,X(Math.min(tt,N2))-X(tr.t1),chh-1)}
+ g.fillStyle='#0C0A0E';g.textAlign='left';if(X(end)-L>110)g.fillText('contacto cerrado',L+6,cy+chh/2+4);
+ if(tt>tr.t1+40){g.fillStyle=C.gold;g.fillText('abierto',X(tr.t1)+6,cy+chh/2+4)}
+ if(tt>tr.t1&&tr.t0>=0){const y=T-10;g.strokeStyle=C.ink;g.beginPath();g.moveTo(X(tr.t0),y);g.lineTo(X(tr.t1),y);g.moveTo(X(tr.t0),y-4);g.lineTo(X(tr.t0),y+4);g.moveTo(X(tr.t1),y-4);g.lineTo(X(tr.t1),y+4);g.stroke();g.fillStyle=C.ink;g.textAlign='center';g.font='600 13px "DM Sans",sans-serif';g.fillText('Δt = '+fx(tr.dt,0)+' ms',(X(tr.t0)+X(tr.t1))/2,y-5)}
+}
+function play2(tr){cancelAnimationFrame(anim2);const t0=performance.now(),nodes=[...document.querySelectorAll('#ch2 .node')];
+ const when={A:tr.tc,amp:tr.tc+LAG,a0:tr.tc+LAG,ard:tr.t0,rel:tr.rel,tens:tr.tens,B:tr.tens,al:tr.t1,cel:tr.t1};
+ const step=now=>{const p=Math.min(1,(now-t0)/2000),tt=p*N2;draw2(tr,p);stepTo('#st2',p>=1?9:tt<tr.t0?0:tt<tr.td?1:tt<tr.rel?2:tt<tr.t1?3:tt<tr.t1+60?4:5);nodes.forEach(n=>n.classList.toggle('on',when[n.dataset.k]>=0&&tt>=when[n.dataset.k]));
+  if(p<1)anim2=requestAnimationFrame(step);else{anim2=0;setTimeout(()=>{if(!anim2)nodes.forEach(n=>n.classList.remove('on'))},1500)}};
+ anim2=requestAnimationFrame(step);}
+function render2(){
+ const c=CAL[cal],tr=last2;
+ $('#calInfo').textContent=(cal==='real'?'Medida con el LM386 el 25 de noviembre: ':'Calibración ')+c.txt;
+ $('#rd2').innerHTML=tr?`<span>detección <b>${fx(tr.det,0)} ms</b></span><span>salida <b>${fx(tr.sal,0)} ms</b></span><span>Δt = <b>${fx(tr.dt,0)} ms</b></span><span>U = ${tr.U} %</span>`:'<span>Toca «A aprieta el puño». La traza va a media velocidad para que se vea cada paso.</span>';
+ const t0l=c.reposo+3*c.sd;
+ $('#wn2').textContent=tr&&tr.falso?'Arranque en falso: el ruido cruzó el nivel de inicio antes de que A apretara. Este ensayo se descarta.':U/100*c.max<t0l?`Con esta calibración, U = ${U} % queda abajo del nivel de inicio (${fx(t0l/c.max*100,0)} %): dispara en cuanto se detecta t0.`:'';
+ const mine=tr2.filter(r=>r.cal===cal),rows=c.lv.map(u=>{const all=mine.filter(r=>r.U===u),v=all.filter(r=>!r.falso),dt=v.map(r=>r.dt);return{u,n:v.length,fa:all.length-v.length,m:mean(dt),s:sdev(dt),de:mean(v.map(r=>r.det)),sa:mean(v.map(r=>r.sal))}});
+ const ok=rows.filter(r=>r.n>1);
+ $('#sub2').textContent=`${cal==='real'?'Calibración real del 25 nov':'Señal limpia'} · ${mine.length} ensayos simulados · se descartan los arranques en falso`;
+ $('#tb2').innerHTML='<thead><tr><th>U (%)</th><th>n</th><th>Δt̄ (ms)</th><th>s (ms)</th><th>detección</th><th>salida</th><th>falsos</th></tr></thead><tbody>'+rows.map(r=>`<tr><td>${r.u}</td><td>${r.n}</td><td>${fx(r.m)}</td><td>${fx(r.s)}</td><td>${fx(r.de)}</td><td>${fx(r.sa)}</td><td>${r.fa}</td></tr>`).join('')+'</tbody>';
+ let line=null,f=null;
+ if(ok.length>=3){f=wfit(ok.map(r=>r.u),ok.map(r=>r.m),ok.map(r=>r.s/Math.sqrt(r.n)));const x0=c.lv[0]-5,x1=c.lv[c.lv.length-1]+5;line=[[x0,f.a+f.b*x0],[x1,f.a+f.b*x1]]}
+ $('#sm2').innerHTML=f?`Ajuste ponderado: pendiente <b>${fx(f.b,2)} ± ${fx(f.ub,2)} ms por cada 1 %</b> (simulación del avance: 1.4), Δt₀ = ${fx(f.a,0)} ms, R² = ${fx(f.r2,3)}. La incertidumbre de cada promedio es s/√n.`:'<span class="dim">Corre el protocolo para llenar la tabla: 5 umbrales con 15 ensayos cada uno.</span>';
+ const all=mine.filter(r=>!r.falso),hi=Math.max(260,...all.map(r=>r.dt)),yt=[];for(let v=0;v<=hi+20;v+=50)yt.push(v);
+ const xr=cal==='real'?[55,85]:[10,90];
+ plot($('#pl2'),{xr,yr:[0,yt[yt.length-1]],xt:c.lv,yt,xl:'umbral U (% de la envolvente máxima)',yl:'Δt (ms)',col:C.vi,
+  pts:all.map(r=>[r.U,r.dt]),means:ok.map(r=>[r.u,r.m,r.s]),line,ref:cal==='ideal'?[[20,149],[80,237]]:null,refl:'avance: 149 → 237 ms',empty:'Sin ensayos todavía'});
+}
+function trial2(u){const tr=sim2(CAL[cal],u);if(tr.t0<0||tr.td<0)return null;tr2.push({cal,U:u,dt:tr.dt,det:tr.det,sal:tr.sal,falso:tr.falso});return tr}
+$('#calChips').addEventListener('click',e=>{const b=e.target.closest('[data-cal]');if(!b)return;cal=b.dataset.cal;this1('#calChips',b);
+ if(cal==='real'&&U<60){U=70;$('#uu').value=70;$('#uV').textContent='70 %'}last2=null;draw2(null,1);render2()});
+$('#uu').addEventListener('input',e=>{U=+e.target.value;$('#uV').textContent=U+' %';if(!anim2)draw2(last2,1);render2()});
+$('#go2').addEventListener('click',()=>{let tr=null;for(let k=0;k<5&&!tr;k++)tr=trial2(U);if(!tr)return;last2=tr;render2();play2(tr)});
+$('#prot2').addEventListener('click',()=>{tr2=tr2.filter(r=>r.cal!==cal);let tr=null;for(const u of CAL[cal].lv)for(let r=0;r<15;r++){const t=trial2(u);if(t)tr=t}
+ const keep=U;U=CAL[cal].lv[CAL[cal].lv.length-1];$('#uu').value=U;$('#uV').textContent=U+' %';last2=tr;render2();if(tr)play2(tr);else U=keep});
+$('#clr2').addEventListener('click',()=>{tr2=tr2.filter(r=>r.cal!==cal);last2=null;draw2(null,1);render2()});
+
+/* ---------- pestañas ---------- */
+function route(){const t=location.hash==='#exp2'?'exp2':'exp1';
+ document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='v-'+t);
+ document.querySelectorAll('.tabs a').forEach(a=>a.dataset.t===t?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ if(t==='exp1'){draw1(last1,1);render1()}else{draw2(last2,1);render2()}}
+window.addEventListener('hashchange',route);
+const ro=new ResizeObserver(()=>{if(!anim1)draw1(last1,1);if(!anim2)draw2(last2,1)});ro.observe($('#sc1'));ro.observe($('#sc2'));
+render1();render2();route();
+}
+</script>
+</body>
+</html>
