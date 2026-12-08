@@ -185,7 +185,8 @@ th:first-child,td:first-child{text-align:left}
  <div class="phys">
   <h2>La física que corre aquí</h2>
   <p>Cada espiga es la membrana de la neurona sensorial cargándose y descargándose como un circuito: un capacitor (la membrana) en paralelo con conductancias de sodio y potasio que cambian con el voltaje, I = g(V − E) para cada ion (Hodgkin y Huxley, 1952). En la base de la espina hay una neurona sensorial. Mientras más se dobla, más corriente entra y más seguido llega al umbral, así que sube f.</p>
-  <p>Después de cada espiga los canales tardan unos 2 ms en recuperarse (periodo refractario), y eso pone techo a la frecuencia: por eso la curva se aplana. La neurona también se adapta, dispara mucho al doblar y luego menos aunque la espina siga doblada. La temperatura acelera los canales; en el modelo, cada 10 °C la frecuencia se multiplica por 2.</p>
+  <p>Aquí la neurona no está dibujada: el programa resuelve las ecuaciones de Hodgkin y Huxley paso a paso, cada 5 µs (microsegundos), con sus conductancias de sodio, potasio y fuga (120, 36 y 0.3 mS/cm²; mS/cm² son milisiemens por centímetro cuadrado de membrana). Doblar la espina mete corriente a la neurona; cada vez que el voltaje cruza el umbral, sale una espiga calculada, no copiada. Lo que graban los alfileres es proporcional a qué tan rápido cambia ese voltaje (dV/dt).</p>
+  <p>De las mismas ecuaciones salen tres cosas: la neurona no dispara despacio, arranca de golpe en unos 50 Hz (el «salto» de Hodgkin y Huxley); después de cada espiga los canales tardan en recuperarse (periodo refractario) y eso pone techo a la frecuencia, por eso la curva se aplana; y la temperatura acelera los canales 3 veces cada 10 °C (Q10 = 3, el valor del artículo). Un ajuste del modelo, para que lo sepas: los parámetros originales son del axón de calamar medido a 6.3 °C, y con esa escala a 24 °C el modelo ya no dispara en ráfaga. Por eso aquí la cinética del artículo se toma como referencia a 24 °C.</p>
  </div>
 </div>
 </section>
@@ -247,7 +248,7 @@ th:first-child,td:first-child{text-align:left}
 </main>
 
 <footer class="band" style="padding-top:0">
-<p class="wrap ui dim" style="font-size:14px;border-top:1px solid var(--ln);padding-top:16px">Simulación hecha para la exposición. Las espigas, el EMG y los retrasos salen de un modelo con parámetros elegidos para ilustrar (los de la cadena de A a B siguen la simulación del avance, 149 a 237 ms); no son mediciones. Lo único medido está en los recuadros punteados. Referencias: Hodgkin y Huxley (1952), J. Physiol. 117(4); Marzullo y Gage (2012), PLoS ONE 7(3).</p>
+<p class="wrap ui dim" style="font-size:14px;border-top:1px solid var(--ln);padding-top:16px">Simulación hecha para la exposición. Las espigas de la pata salen de resolver las ecuaciones de Hodgkin y Huxley (axón de calamar, con la cinética escalada a 24 °C); el EMG y los retrasos salen de un modelo con parámetros elegidos para ilustrar (los de la cadena de A a B siguen la simulación del avance, 149 a 237 ms); no son mediciones. Lo único medido está en los recuadros punteados. Referencias: Hodgkin y Huxley (1952), J. Physiol. 117(4); Marzullo y Gage (2012), PLoS ONE 7(3).</p>
 </footer>
 
 <script>
@@ -319,24 +320,28 @@ chain($('#ch2'),$('#in2'),[
 
 /* ---------- experimento 1 ---------- */
 const SP={
- cuca:{lat:'Periplaneta americana',txt:'la pata se corta en la coxa y se doblan las espinas de la tibia, igual que en el SpikerBox de Backyard Brains.',fmax:170,base:4,tonic:.25,tau:.22,d50:.45,amp:300,noise:25,tick:200},
- grillo:{lat:'Acheta domesticus',txt:'mismo montaje con la pata trasera. La pata es más delgada, las espigas llegan más chicas frente al ruido y contar se vuelve más difícil.',fmax:140,base:6,tonic:.2,tau:.16,d50:.35,amp:170,noise:25,tick:100}
+ cuca:{lat:'Periplaneta americana',txt:'la pata se corta en la coxa y se doblan las espinas de la tibia, igual que en el SpikerBox de Backyard Brains.',Ib:1.5,Imax:62,d50:1.2,tonic:.25,tau:.2,sn:2.5,amp:300,noise:12,tick:200},
+ grillo:{lat:'Acheta domesticus',txt:'mismo montaje con la pata trasera. La pata es más delgada, las espigas llegan más chicas frente al ruido y contar se vuelve más difícil.',Ib:2,Imax:42,d50:1.4,tonic:.25,tau:.16,sn:3,amp:170,noise:10,tick:100}
 };
-const FS=22050,DUR=1.5,ON=.5,WIN=.5,DL=[.2,.4,.6,.8,1],Q10=2;
+const FS=22050,DUR=1.5,ON=.5,WIN=.5,DL=[.2,.4,.6,.8,1];
 let sp='cuca',dsel=.6,temp=24,sound=true,last1=null,tr1=[],anim1=0,ac=null;
 $('#dChips').innerHTML=DL.map(d=>`<button class="chip" data-d="${d}" aria-pressed="${d===dsel}">${d.toFixed(1)} mm</button>`).join('');
 
+function hhRun(phi,Ifn,nOut,sn){const dt=.005,odt=1000/FS,ex=Math.exp,Vs=new Float32Array(nOut);let V=-65,m=.0529,h=.5961,n=.3177,t=0,no=sn*gauss(),k=0,nx=0;
+ while(k<nOut){if(t>=nx){Vs[k++]=V;no+=-no*odt/2+sn*Math.sqrt(odt)*gauss();nx+=odt}
+  const a=V+40,c=V+55,am=phi*(Math.abs(a)<1e-6?1:.1*a/(1-ex(-a/10))),bm=phi*4*ex(-(V+65)/18),ah=phi*.07*ex(-(V+65)/20),bh=phi/(1+ex(-(V+35)/10)),an=phi*(Math.abs(c)<1e-6?.1:.01*c/(1-ex(-c/10))),bn=phi*.125*ex(-(V+65)/80);
+  let q=am+bm;m=am/q+(m-am/q)*ex(-dt*q);q=ah+bh;h=ah/q+(h-ah/q)*ex(-dt*q);q=an+bn;n=an/q+(n-an/q)*ex(-dt*q);
+  V+=dt*(Ifn(t)+no-(120*m*m*m*h*(V-50)+36*n*n*n*n*(V+77)+.3*(V+54.387)));t+=dt}
+ return Vs}
+const DVREF={};
 function sim1(s,d,T){
- const n=Math.round(FS*DUR),x=new Float32Array(n),k=Math.pow(Q10,(T-24)/10),g=Math.max(.6,1+.1*gauss());
- const fpk=s.fmax*(1-Math.exp(-d/s.d50))*k*g,base=s.base*k,rmax=base+fpk+1;
- const rate=t=>t<ON?base:base+fpk*(s.tonic+(1-s.tonic)*Math.exp(-(t-ON)/s.tau));
- const sp1=[];let t=0,last=-1;
- for(;;){t+=-Math.log(1-rnd())/rmax;if(t>=DUR)break;if(t-last<.0025)continue;if(rnd()<rate(t)/rmax){sp1.push(t);last=t}}
- const bg=[];t=0;for(;;){t+=-Math.log(1-rnd())/9;if(t>=DUR)break;bg.push(t)}
- for(let i=0;i<n;i++)x[i]=s.noise*gauss();
+ const n=Math.round(FS*DUR),phi=Math.pow(3,(T-24)/10),g=Math.max(.6,1+.1*gauss()),Id=s.Imax*(1-Math.exp(-d/s.d50))*g;
+ if(DVREF[T]==null){const sv=seed,r=hhRun(phi,()=>20,2200,0);seed=sv;let mx=0;for(let i=1;i<r.length;i++)mx=Math.max(mx,r[i]-r[i-1]);DVREF[T]=mx||1}
+ const Vs=hhRun(phi,t=>t<ON*1000?s.Ib:s.Ib+Id*(s.tonic+(1-s.tonic)*Math.exp(-(t/1000-ON)/s.tau)),n,s.sn),x=new Float32Array(n);
+ for(let i=1;i<n;i++)x[i]=s.amp*(Vs[i]-Vs[i-1])/DVREF[T]+s.noise*gauss();
  const add=(t0,a)=>{const i0=Math.floor(t0*FS);for(let j=0;j<40&&i0+j<n;j++){const q=j/FS*1000;x[i0+j]+=a*(Math.exp(-(((q-.25)/.12)**2))-.45*Math.exp(-(((q-.6)/.25)**2)))}};
- sp1.forEach(q=>add(q,s.amp*(.9+.2*rnd())));bg.forEach(q=>add(q,s.amp*.3));
- return{x,d,T};
+ let t=0;for(;;){t+=-Math.log(1-rnd())/9;if(t>=DUR)break;add(t,s.amp*.15)}
+ return{x,d,T,Vs};
 }
 function detect(x){
  const a=Float32Array.from(x,v=>Math.abs(v)).sort(),noise=a[a.length>>1]/.6745,thr=5*noise,dead=Math.round(.0015*FS),pk=[];
